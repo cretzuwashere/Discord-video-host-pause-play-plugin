@@ -1,0 +1,34 @@
+:root {
+  color-scheme: light dark;
+  --accent: #5865f2;
+  --muted: light-dark(#5b6070, #a6abba);
+  --line: light-dark(#c9ccd6, #4a4e5c);
+  --ok: light-dark(#15803d, #4ade80);
+  --bad: light-dark(#b91c1c, #f87171);
+}
+* { box-sizing: border-box; }
+body { width: 280px; margin: 0; padding: 14px; font: 14px/1.4 system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { margin: 0; font-size: 16px; }
+p { margin: 0; }
+.switch { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.switch input { accent-color: var(--accent); }
+#status { margin: 8px 0 14px; font-weight: 600; color: var(--muted); }
+#status.ok { color: var(--ok); }
+#status.bad { color: var(--bad); }
+form > label, details label, .label { display: block; margin-bottom: 4px; color: var(--muted); }
+input[type="password"], input[type="url"] {
+  width: 100%; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px;
+}
+details { margin: 8px 0; }
+summary { cursor: pointer; color: var(--muted); }
+details label { margin-top: 6px; }
+button {
+  width: 100%; padding: 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px;
+  background: transparent; color: inherit; cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.row { display: flex; gap: 8px; }
+#saved:not(:empty), #result:not(:empty) { margin-top: 8px; }

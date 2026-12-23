@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Discord Video Remote",
+  "version": "0.1.0",
+  "description": "Pauză și play din Discord pentru videoul din browserul tău.",
+  "minimum_chrome_version": "123",
+  "permissions": ["storage", "scripting", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Discord Video Remote",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}
