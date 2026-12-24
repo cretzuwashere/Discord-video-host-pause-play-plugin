@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "video-remote",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+
+  // One Durable Object, SQLite-backed: the only kind the free plan has.
+  "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "Relay" }] },
+  "exports": { "Relay": { "type": "durable-object", "storage": "sqlite" } },
+
+  // Set with: npx wrangler secret put RELAY_SECRET
+  "secrets": { "required": ["RELAY_SECRET"] },
+
+  // The extension's code travels in the Sec-WebSocket-Protocol header, which Cloudflare does not hide in
+  // its logs. Nothing is stored; if logs are ever switched on, invocation_logs must stay false.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
+
+  "dev": { "ip": "127.0.0.1", "port": 8787 }
+}
