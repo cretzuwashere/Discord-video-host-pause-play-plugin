@@ -36,10 +36,14 @@ Comenzile merg numai cât timp dai share la ecran pe Discord și doar pentru cei
 
 Butoanele **Pauză** și **Play** și controlul **Volum** din extensie fac același lucru, chiar și fără bot. Sunt bune de probă.
 
-Dacă sunt mai multe videouri deschise, se schimbă unul singur:
+Comenzile ating doar tabul activ. Un video dintr-un tab din fundal rămâne cum e.
+
+Ca să poți trece pe alt tab în timpul filmului, deschide extensia pe tabul cu filmul și apasă **Controlează tabul acesta**. De atunci, comenzile merg doar pe el, până îl închizi, repornești Chrome sau apeși **Revino la tabul activ**. Folosește butonul și dacă ai Discord deschis tot în Chrome.
+
+Cu mai multe ferestre Chrome, contează tabul activ din fiecare. Dacă rămân mai multe videouri, se schimbă unul singur:
 
 - la pauză, cel care rulează, întâi cel controlat ultima dată, apoi cel cu sunet;
-- la play, cel oprit ultima dată, apoi cel din tabul activ;
+- la play, cel controlat ultima dată, apoi cel din fereastra folosită ultima;
 - la volum, cel care rulează, ales ca la pauză. Dacă nu rulează niciunul, cel pe care l-ar porni play.
 
 ## Limite
@@ -47,7 +51,7 @@ Dacă sunt mai multe videouri deschise, se schimbă unul singur:
 - Face doar pauză, play și volum. Nu derulează și nu schimbă episodul.
 - Chrome poate refuza play pe o pagină în care nu ai dat încă niciun click. Pornește videoul o dată cu mouse-ul. La fel, poate refuza să pornească sunetul unui video fără sonor.
 - Volumul se schimbă direct pe video, așa că bara de volum a site-ului poate arăta alt nivel. Site-ul îl poate schimba la loc, de exemplu la episodul următor.
-- Folosește codul într-un singur browser. Două browsere cu același cod își iau conexiunea unul altuia.
+- Un cod merge într-un singur browser sau profil Chrome la un moment dat. Rămâne conectat ultimul; în celălalt apare **Folosește aici**, dacă vrei să-l muți înapoi. După o repornire, Chrome se conectează iar singur.
 - Codul e ca o parolă: nu îl da altcuiva. Dacă a ajuns la altcineva, anulează-l cu `/video disconnect`.
 - Netflix și YouTube nu sunt acoperite de testele automate.
 

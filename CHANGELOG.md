@@ -2,6 +2,15 @@
 
 Numerele sunt `MAJOR.MINOR.PATCH`: PATCH pentru reparații, MINOR pentru funcții noi, MAJOR pentru schimbări care cer și o versiune nouă de bot. Până la `1.0.0`, extensia nu e încă probată pe site-uri reale. Fiecare versiune are un tag cu același număr.
 
+## 0.4.0 (2026-12-24)
+
+Doar tabul activ.
+
+- Comenzile ating doar tabul activ, nu și videourile din taburile din fundal.
+- Butonul „Controlează tabul acesta” fixează un tab, ca să poți trece pe altul în timpul filmului.
+- Dacă același cod e folosit în două browsere sau profiluri Chrome, rămâne conectat ultimul. Celălalt se oprește și arată butonul „Folosește aici”. Înainte își luau conexiunea unul altuia la nesfârșit.
+- Neprobat încă: Netflix și YouTube.
+
 ## 0.3.0 (2026-12-24)
 
 Volum din Discord.

@@ -53,11 +53,11 @@ async function run(signal) {
 
   const settings = await loadSettings();
   const { relay, code, error } = parseCode(settings.code);
-  const { rejected, status, retry } = await chrome.storage.session.get(['rejected', 'status', 'retry']);
+  const { stopped, status, retry } = await chrome.storage.session.get(['stopped', 'status', 'retry']);
   const idle = !settings.enabled ? 'off'
     : !settings.code ? 'no-code'
-    : rejected || error ? 'bad-code'
-    : null;
+    : error ? 'bad-code'
+    : stopped;
   if (idle) {
     await setStatus(idle);
     await chrome.alarms.clear(ALARM);
@@ -80,15 +80,16 @@ async function run(signal) {
   while (!signal.aborted) {
     const ended = await connect(signal, onConnected);
     if (signal.aborted) return;
-    if (ended === 'bad-code') {
-      await chrome.storage.session.set({ rejected: true });
-      await setStatus('bad-code');
+    // Coming back by itself after 'replaced' would only take the code from the other browser again.
+    if (ended === 'bad-code' || ended === 'replaced') {
+      await chrome.storage.session.set({ stopped: ended });
+      await setStatus(ended);
       await chrome.alarms.clear(ALARM);
       return;
     }
     await setStatus(ended);
     if (signal.aborted) return;
-    const pause = relay && ended !== 'replaced' ? backoff(tries++) : RETRY_MS;
+    const pause = relay ? backoff(tries++) : RETRY_MS;
     await chrome.storage.session.set({ retry: { at: Date.now() + pause, tries } });
     await sleep(pause, signal);
   }
@@ -99,7 +100,7 @@ async function run(signal) {
 async function saveSettings(changes) {
   stopLoop();
   await chrome.storage.local.set(changes);
-  await chrome.storage.session.remove(['rejected', 'status', 'retry']);
+  await chrome.storage.session.remove(['stopped', 'status', 'retry']);
   stopLoop();
   ensureLoop();
 }

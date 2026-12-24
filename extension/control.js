@@ -1,4 +1,4 @@
-// Finds the one video worth controlling across all tabs and pauses it, plays it or
+// Finds the one video worth controlling in the pinned tab or in the active ones, and pauses it, plays it or
 // sets its volume.
 // The bot waits 5 s for an answer, so the timeouts below add up to less than 4 s.
 import { sleep } from './sleep.js';
@@ -91,6 +91,17 @@ function isCandidate(tab) {
   return host !== 'discord.com' && !host.endsWith('.discord.com');
 }
 
+// Never a tab in the background: only the one the user pinned in the popup, or else the
+// active tab of every window. The pin of a closed tab does not count.
+async function targetTabs() {
+  const [tabs, { pinned }] = await Promise.all([
+    chrome.tabs.query({}),
+    chrome.storage.session.get('pinned'),
+  ]);
+  const pin = tabs.find((tab) => tab.id === pinned);
+  return (pin ? [pin] : tabs.filter((tab) => tab.active)).filter(isCandidate);
+}
+
 async function scanTab(tab, focusedTabId, last) {
   // allFrames answers only when every frame did, so fall back to the top frame if one hangs.
   const frames =
@@ -109,7 +120,7 @@ async function scanTab(tab, focusedTabId, last) {
         // 3 = the very same video, 2 = same frame (next episode), 1 = same tab
         last: sameFrame ? (video.wasControlled ? 3 : 2) : sameTab ? 1 : 0,
         audible: video.unmuted ? (tab.audible ? 2 : 1) : 0,
-        active: tab.id === focusedTabId ? 2 : tab.active ? 1 : 0,
+        focused: Number(tab.id === focusedTabId),
       };
     }),
   );
@@ -129,11 +140,11 @@ export function choose(action, videos) {
   if (!videos.length) return { status: 'no-video' };
   const playing = best(
     videos.filter((v) => !v.paused),
-    (v) => [Number(v.last === 3), Number(v.audible > 0), v.last, v.audible, v.active, v.area],
+    (v) => [Number(v.last === 3), Number(v.audible > 0), v.last, v.audible, v.focused, v.area],
   );
   const paused = best(
     videos.filter((v) => v.paused),
-    (v) => [v.last, Number(!v.ended), v.active, v.area],
+    (v) => [v.last, Number(!v.ended), v.focused, v.area],
   );
 
   // Our video is paused and only a silent clip (ad, preview) still runs: leave the clip alone.
@@ -150,7 +161,7 @@ export function choose(action, videos) {
   if (!paused) return { status: 'already-playing' };
   // Do not start a forgotten paused video while the one being watched already plays.
   if (playing && (playing.last === 3 || playing.audible)) {
-    const lead = playing.last - paused.last || playing.active - paused.active;
+    const lead = playing.last - paused.last || playing.focused - paused.focused;
     if (lead >= 0) return { status: 'already-playing' };
   }
   return { video: paused };
@@ -158,11 +169,11 @@ export function choose(action, videos) {
 
 async function execute(action, value) {
   const [tabs, [focused], { last }] = await Promise.all([
-    chrome.tabs.query({}),
+    targetTabs(),
     chrome.tabs.query({ active: true, lastFocusedWindow: true }),
     chrome.storage.session.get('last'),
   ]);
-  const scans = tabs.filter(isCandidate).map((tab) => scanTab(tab, focused?.id, last));
+  const scans = tabs.map((tab) => scanTab(tab, focused?.id, last));
   const { status, video } = choose(action, (await Promise.all(scans)).flat());
   if (status) return { status };
 

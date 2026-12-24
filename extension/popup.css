@@ -14,6 +14,9 @@ p { margin: 0; }
 .switch { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .switch input { accent-color: var(--accent); }
 #status { margin: 8px 0 14px; font-weight: 600; color: var(--muted); }
+#takeover { margin-bottom: 14px; }
+[hidden] { display: none; }
+#target { margin-bottom: 8px; color: var(--muted); overflow-wrap: anywhere; }
 #status.ok { color: var(--ok); }
 #status.bad { color: var(--bad); }
 form > label, details label, .label { display: block; margin-bottom: 4px; color: var(--muted); }

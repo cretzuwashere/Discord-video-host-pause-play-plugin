@@ -64,10 +64,8 @@ class Bot {
       this.polls++;
       if (this.conflicts > 0) {
         this.conflicts--;
-        this.conflictAt = Date.now();
         return res.writeHead(409).end();
       }
-      this.pollAt = Date.now();
       this.open.add(res);
       this.maxOpen = Math.max(this.maxOpen, this.open.size);
       const hold = setTimeout(() => this.reply(res, null), 20_000);
@@ -334,6 +332,8 @@ async function launch(name) {
   return { context, worker, open, start, paused, popup, killWorker };
 }
 
+// A click in a popup that is not the visible tab here.
+const press = (pop, selector) => pop.locator(selector).evaluate((el) => el.click());
 const status = (page, text, timeout) =>
   page.locator('#status').filter({ hasText: text }).waitFor({ timeout });
 const save = async (page, code) => {
@@ -454,7 +454,8 @@ async function directTests() {
       const page = await open('/plain');
       await start(page);
       const pop = await popup();
-      await pop.click('[data-action=pause]');
+      await page.bringToFront(); // the real popup does not take the place of the active tab
+      await press(pop, '[data-action=pause]');
       await pop.locator('#result').filter({ hasText: 'Am pus pauză.' }).waitFor({ timeout: 4000 });
       assert.equal(await paused(page), true);
       await pop.locator('#volume').fill('35');
@@ -502,21 +503,77 @@ async function directTests() {
       await page.close();
     });
 
-    await test('two tabs: only the right one is touched', async () => {
+    await test('tabs: only the active one, also when the other was controlled last', async () => {
       const series = await open('/plain');
-      const other = await open('/plain'); // stays the active tab
       await start(series);
-      await start(other, 'video', true);
       assert.equal(await bot.command('pause'), 'paused');
-      assert.deepEqual([await paused(series), await paused(other)], [true, false]);
-      await other.locator('video').evaluate((el) => el.pause());
+      assert.equal(await bot.command('play'), 'playing');
+      const empty = await open('/none'); // now the active tab
+      for (const action of ['pause', 'play', 'volume']) {
+        assert.equal(await bot.command(action, { value: 10 }), 'no-video');
+      }
+      const other = await open('/plain');
+      await start(other, 'video', true); // silent, but active
+      assert.equal(await bot.command('pause'), 'paused');
+      assert.deepEqual([await paused(series), await paused(other)], [false, true]);
+      await series.bringToFront();
+      assert.equal(await bot.command('pause'), 'paused');
       assert.equal(await bot.command('play'), 'playing');
       assert.deepEqual([await paused(series), await paused(other)], [false, true]);
-      // The forgotten paused tab must not start on a second play.
-      assert.equal(await bot.command('play'), 'already-playing');
+      assert.equal(await series.locator('video').evaluate((el) => el.volume), 1);
+      for (const page of [series, empty, other]) await page.close();
+    });
+
+    await test('pinned tab: only that one, until it is unpinned or closed', async () => {
+      const series = await open('/plain');
+      await start(series);
+      const pop = await popup();
+      await press(pop, '#pin'); // the popup itself is the active tab here
+      await pop.locator('#target').filter({ hasText: 'Deschide întâi' }).waitFor({ timeout: 2000 });
+      await series.bringToFront();
+      await press(pop, '#pin');
+      await pop.locator('#target').filter({ hasText: 'tabul fixat: /plain' }).waitFor({ timeout: 2000 });
+      const other = await open('/plain');
+      await start(other);
+      assert.equal(await bot.command('pause'), 'paused');
+      assert.deepEqual([await paused(series), await paused(other)], [true, false]);
+      assert.equal(await bot.command('volume', { value: 25 }), 'volume 25');
+      assert.equal(await other.locator('video').evaluate((el) => el.volume), 1);
+      await press(pop, '#pin');
+      await pop.locator('#target').filter({ hasText: 'pe tabul activ' }).waitFor({ timeout: 2000 });
+      assert.equal(await bot.command('pause'), 'paused');
       assert.equal(await paused(other), true);
+
+      await series.bringToFront();
+      await press(pop, '#pin');
+      await pop.locator('#target').filter({ hasText: 'tabul fixat' }).waitFor({ timeout: 2000 });
+      await pop.bringToFront();
+      await shot(pop, 'pinned');
       await series.close();
+      await other.bringToFront();
+      assert.equal(await bot.command('play'), 'playing'); // the pin is gone with its tab
+      assert.equal(await paused(other), false);
+      await pop.close();
       await other.close();
+    });
+
+    await test('two windows: the one controlled last, else the one with sound', async () => {
+      const first = await open('/plain');
+      await start(first);
+      const opened = context.waitForEvent('page');
+      await worker.evaluate((url) => chrome.windows.create({ url }), `${BASE}/plain`);
+      const second = await opened;
+      await second.waitForLoadState();
+      await start(second, 'video', true); // silent, in the window in front
+      assert.equal(await bot.command('pause'), 'paused');
+      assert.deepEqual([await paused(first), await paused(second)], [true, false]);
+      assert.equal(await bot.command('pause'), 'already-paused');
+      await second.locator('video').evaluate((el) => el.pause());
+      assert.equal(await bot.command('play'), 'playing');
+      assert.deepEqual([await paused(first), await paused(second)], [false, true]);
+      assert.equal(await bot.command('play'), 'already-playing');
+      await second.close();
+      await first.close();
     });
 
     await test('no usable video', async () => {
@@ -543,17 +600,22 @@ async function directTests() {
       await page.close();
     });
 
-    await test('409: waits about 5 s, then reconnects', async () => {
+    await test('409: stays away until "use here" is pressed', async () => {
       const pop = await popup();
       await status(pop, 'Conectat la bot', 3000);
       bot.conflicts = 1;
       bot.reply(await until(() => [...bot.open][0], 3000, 'open poll'), null);
       await status(pop, 'alt browser', 3000);
-      const { conflictAt } = bot;
-      await until(() => bot.open.size, 8000, 'poll after 409');
-      const waited = bot.pollAt - conflictAt;
-      assert.ok(waited > 4500 && waited < 7000, `waited ${waited} ms`);
+      const { polls } = bot;
+      await killWorker(pop);
+      await sleep(6500);
+      await pop.evaluate(() => chrome.runtime.sendMessage({ type: 'none' }).catch(() => {})); // wakes the worker
+      await sleep(500);
+      assert.equal(bot.polls, polls);
+      await status(pop, 'alt browser', 100);
+      await pop.click('#takeover');
       await status(pop, 'Conectat la bot', 5000);
+      assert.equal(await pop.isVisible('#takeover'), false);
       await pop.close();
     });
 
@@ -733,14 +795,16 @@ async function relayTests() {
       await page.close();
     });
 
-    await test('relay 4409: says so and comes back after 5 s', async () => {
-      const closedAt = Date.now();
+    await test('relay 4409: stays away until "use here" is pressed', async () => {
+      const { length } = relay.connectedAt;
       relay.close(4409);
       await status(pop, 'alt browser', 2000);
       await shot(pop, 'relay-replaced');
-      const pause = await relay.gap(closedAt, 8000);
-      assert.ok(pause > 4900 && pause < 6000, `pause ${pause} ms`);
-      await status(pop, 'Conectat la bot', 1000);
+      await sleep(6500);
+      assert.equal(relay.connectedAt.length, length);
+      assert.deepEqual(await worker.evaluate(() => chrome.alarms.getAll()), []);
+      await pop.click('#takeover');
+      await status(pop, 'Conectat la bot', 2000);
     });
 
     await test('relay 4401: stops until the code is saved again', async () => {

@@ -51,7 +51,7 @@ Valorile pentru `status` sunt cele din README. Înainte de `accept`, extensia nu
 | Cod | Înseamnă | Ce face extensia |
 | --- | --- | --- |
 | `4401` | cod greșit sau anulat | se oprește și cere alt cod |
-| `4409` | alt browser a preluat codul (la bot: s-a conectat alt bot) | reîncearcă după 5 s |
+| `4409` | alt browser a preluat codul (la bot: s-a conectat alt bot) | se oprește până când omul apasă „Folosește aici” (înainte de 0.4.0: reîncearcă după 5 s) |
 | `4503` | botul nu e conectat la releu | reîncearcă, tot mai rar |
 | `4429` | prea multe conexiuni | reîncearcă, tot mai rar |
 | `4400` | mesaj greșit sau prea mare | reîncearcă, tot mai rar |

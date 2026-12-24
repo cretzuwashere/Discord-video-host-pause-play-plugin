@@ -16,7 +16,7 @@ const RESULT = {
   playing: 'Am dat play.',
   'already-paused': 'Era deja pe pauză.',
   'already-playing': 'Rulează deja.',
-  'no-video': 'Nu am găsit niciun video.',
+  'no-video': 'Nu am găsit niciun video în tabul activ sau fixat.',
   blocked: 'Browserul a refuzat. Dă întâi un click pe pagina cu videoul.',
   error: 'Nu a mers. Reîncarcă pagina cu videoul.',
 };
@@ -28,7 +28,33 @@ function showStatus(status = 'connecting') {
   const [text, kind] = STATUS[status];
   $('status').textContent = text;
   $('status').className = kind;
+  $('takeover').hidden = status !== 'replaced';
 }
+$('takeover').addEventListener('click', () => send({ type: 'save', changes: {} }));
+
+// The pinned tab is kept until it is closed or Chrome restarts. Its title never leaves the popup.
+async function showTarget() {
+  const { pinned } = await chrome.storage.session.get('pinned');
+  const tab = pinned && await chrome.tabs.get(pinned).catch(() => null);
+  $('target').textContent = tab
+    ? `Comenzile merg doar pe tabul fixat: ${tab.title}`
+    : 'Comenzile merg doar pe tabul activ.';
+  $('pin').textContent = tab ? 'Revino la tabul activ' : 'Controlează tabul acesta';
+  $('pin').dataset.pinned = tab ? tab.id : '';
+}
+$('pin').addEventListener('click', async () => {
+  if ($('pin').dataset.pinned) {
+    await chrome.storage.session.remove('pinned');
+  } else {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!/^https?:/.test(tab?.url ?? '')) {
+      $('target').textContent = 'Deschide întâi tabul cu videoul.';
+      return;
+    }
+    await chrome.storage.session.set({ pinned: tab.id });
+  }
+  await showTarget();
+});
 
 chrome.storage.session.onChanged.addListener((changes) => {
   if (changes.status) showStatus(changes.status.newValue);
@@ -84,4 +110,5 @@ $('code').value = settings.code;
 $('server').value = settings.server;
 $('enabled').checked = settings.enabled;
 showRelay();
+await showTarget();
 showStatus((await chrome.storage.session.get('status')).status);
