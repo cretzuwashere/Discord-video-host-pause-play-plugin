@@ -21,6 +21,8 @@ Botul trebuie să ruleze pe același PC cu browserul: din motive de siguranță,
 | `/video pause` | pune pauză |
 | `/video play` | dă play |
 
+Comenzile merg numai cât timp dai share la ecran pe Discord și doar pentru cei din același canal de voce. Fără share, nimeni nu îți poate opri videoul. Botul vede că dai share, dar nu și ce anume arăți.
+
 Butoanele **Pauză** și **Play** din extensie fac același lucru, chiar și fără bot. Sunt bune de probă.
 
 Dacă sunt mai multe videouri deschise, se schimbă unul singur:
