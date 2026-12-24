@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Discord Video Remote",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pauză și play din Discord pentru videoul din browserul tău.",
   "minimum_chrome_version": "123",
   "permissions": ["storage", "scripting", "alarms"],

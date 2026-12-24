@@ -1,10 +1,12 @@
-import { cleanServer, loadSettings } from './settings.js';
+import { cleanServer, loadSettings, parseCode } from './settings.js';
 
 const STATUS = {
   connected: ['Conectat la bot', 'ok'],
   connecting: ['Se conectează…', ''],
   offline: ['Botul nu răspunde', 'bad'],
-  'bad-code': ['Cod greșit. Ia altul cu /video connect', 'bad'],
+  'bad-code': ['Cod greșit sau anulat. Ia altul cu /video connect', 'bad'],
+  'bot-offline': ['Botul nu e conectat la releu', 'bad'],
+  'relay-offline': ['Releul nu răspunde', 'bad'],
   replaced: ['Codul e folosit în alt browser', 'bad'],
   'no-code': ['Pune codul din Discord', ''],
   off: ['Oprit', ''],
@@ -36,20 +38,31 @@ $('enabled').addEventListener('change', () => {
   send({ type: 'save', changes: { enabled: $('enabled').checked } });
 });
 
+// Shows whom a relay string trusts. The address under "Avansat" is only for plain codes.
+function showRelay() {
+  const { host } = parseCode($('code').value);
+  $('relay').hidden = !host;
+  $('relay').querySelector('strong').textContent = host ?? '';
+  $('advanced').hidden = Boolean(host);
+}
+$('code').addEventListener('input', showRelay);
+$('form').addEventListener('input', () => { $('saved').textContent = ''; });
+
 $('form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const code = $('code').value.trim();
+  const { text, relay, error } = parseCode($('code').value);
   const server = cleanServer($('server').value);
-  if (!/^[\x21-\x7e]+$/.test(code)) {
-    $('saved').textContent = 'Codul nu e bun. Copiază-l din nou din Discord.';
+  if (error) {
+    $('saved').textContent = error;
     return;
   }
-  if (!server) {
+  if (!relay && !server) {
     $('saved').textContent = 'Adresa trebuie să înceapă cu http:// sau https://';
     return;
   }
-  $('server').value = server;
-  await send({ type: 'save', changes: { code, server } });
+  $('code').value = text;
+  if (!relay) $('server').value = server;
+  await send({ type: 'save', changes: relay ? { code: text } : { code: text, server } });
   $('saved').textContent = 'Salvat.';
 });
 
@@ -68,4 +81,5 @@ const settings = await loadSettings();
 $('code').value = settings.code;
 $('server').value = settings.server;
 $('enabled').checked = settings.enabled;
+showRelay();
 showStatus((await chrome.storage.session.get('status')).status);

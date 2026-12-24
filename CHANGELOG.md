@@ -2,6 +2,16 @@
 
 Numerele sunt `MAJOR.MINOR.PATCH`: PATCH pentru reparații, MINOR pentru funcții noi, MAJOR pentru schimbări care cer și o versiune nouă de bot. Până la `1.0.0`, extensia nu e încă probată pe site-uri reale. Fiecare versiune are un tag cu același număr.
 
+## 0.2.0 (2026-12-24)
+
+Merge și de pe PC-ul unui prieten.
+
+- Extensia se poate conecta la bot printr-un releu, cu un cod de forma `wss://releu#cod`. Versiunea 0.1.0 nu înțelege codul acesta.
+- Codurile simple merg ca înainte, pe PC-ul pe care rulează botul. Ce era salvat rămâne salvat.
+- Extensia arată numele releului și spune ce nu merge: codul, botul sau releul.
+- Codul se poate lipi cu tot cu spațiile și apostrofurile din Discord.
+- Neprobat încă: Netflix și YouTube.
+
 ## 0.1.0 (2026-12-23)
 
 Prima versiune.

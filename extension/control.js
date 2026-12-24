@@ -1,11 +1,12 @@
 // Finds the one video worth controlling across all tabs and pauses or plays it.
 // The bot waits 5 s for an answer, so the timeouts below add up to less than 4 s.
+import { sleep } from './sleep.js';
+
 const SCAN_MS = 1200;
 const SCAN_TOP_MS = 400;
 const ACT_MS = 1500;
 const CHECK_MS = 400;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const withTimeout = (promise, ms) =>
   Promise.race([promise.catch(() => null), sleep(ms).then(() => null)]);
 

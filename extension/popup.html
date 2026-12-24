@@ -16,9 +16,10 @@
   <form id="form" novalidate>
     <label for="code">Codul din Discord</label>
     <input id="code" type="password" autocomplete="off" spellcheck="false" placeholder="Scrie /video connect în Discord">
-    <details>
+    <p id="relay" hidden>Prin releul <strong></strong></p>
+    <details id="advanced">
       <summary>Avansat</summary>
-      <label for="server">Adresa botului</label>
+      <label for="server">Adresa botului de pe acest PC</label>
       <input id="server" type="url" autocomplete="off" spellcheck="false">
     </details>
     <button type="submit" class="primary">Salvează</button>

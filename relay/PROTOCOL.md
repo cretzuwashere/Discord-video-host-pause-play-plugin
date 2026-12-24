@@ -58,7 +58,8 @@ Valorile pentru `status` sunt cele din README. Înainte de `accept`, extensia nu
 
 ## Reguli
 
-- Botul și extensia trimit `ping` la 20 s. Releul răspunde `pong` fără să se trezească. Fără `pong` în 10 s, conexiunea e considerată moartă.
+- Botul și extensia trimit un `ping` imediat după conectare, apoi la 20 s. Releul răspunde `pong` fără să se trezească. Fără `pong` în 10 s, conexiunea e considerată moartă.
+- Un refuz înainte de conectare (400, 401, 403, 404) arată în extensie la fel ca un releu oprit: browserul nu îi spune motivul.
 - O extensie neacceptată în 10 s e închisă cu `4503`.
 - Când botul se deconectează, releul închide toate extensiile cu `4503`. Un bot nou îl închide pe cel vechi cu `4409`, la fel și extensiile lui cu `4503`.
 - Cel mult 50 de extensii conectate deodată.

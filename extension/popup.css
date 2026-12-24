@@ -20,6 +20,8 @@ form > label, details label, .label { display: block; margin-bottom: 4px; color:
 input[type="password"], input[type="url"] {
   width: 100%; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px;
 }
+#relay { margin: 6px 0 10px; color: var(--muted); overflow-wrap: anywhere; }
+#relay strong { display: inline-block; color: CanvasText; }
 details { margin: 8px 0; }
 summary { cursor: pointer; color: var(--muted); }
 details label { margin-top: 6px; }
