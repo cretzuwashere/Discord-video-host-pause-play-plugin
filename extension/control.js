@@ -1,4 +1,5 @@
-// Finds the one video worth controlling across all tabs and pauses or plays it.
+// Finds the one video worth controlling across all tabs and pauses it, plays it or
+// sets its volume.
 // The bot waits 5 s for an answer, so the timeouts below add up to less than 4 s.
 import { sleep } from './sleep.js';
 
@@ -50,7 +51,7 @@ function scanFrame() {
   }));
 }
 
-function actInFrame(index, action, deadline) {
+function actInFrame(index, action, value, deadline) {
   const memory = globalThis.__dvr;
   const video = memory?.videos[index];
   // A page that was hung must not act on an old command once it wakes up.
@@ -60,11 +61,22 @@ function actInFrame(index, action, deadline) {
     video.pause();
     return 'ok';
   }
+  if (action === 'volume') {
+    const { paused, muted, volume } = video;
+    video.volume = value / 100;
+    if (value > 0) video.muted = false;
+    if (paused || !video.paused) return 'ok';
+    // Chrome pauses a video that gets its sound back on a page nobody clicked yet.
+    video.volume = volume;
+    video.muted = muted;
+    return video.play().then(() => 'blocked', () => 'blocked');
+  }
   return video.play().then(() => 'ok', () => 'blocked');
 }
 
-function isPausedInFrame(index) {
-  return globalThis.__dvr.videos[index].paused;
+function stateInFrame(index) {
+  const { paused, muted, volume } = globalThis.__dvr.videos[index];
+  return { paused, level: muted ? 0 : Math.round(volume * 100) };
 }
 
 // ---- Service worker side ----
@@ -124,10 +136,14 @@ export function choose(action, videos) {
     (v) => [v.last, Number(!v.ended), v.active, v.area],
   );
 
+  // Our video is paused and only a silent clip (ad, preview) still runs: leave the clip alone.
+  const onlyClip = paused?.last === 3 && !playing?.audible;
+
+  if (action === 'volume') return { video: playing && !onlyClip ? playing : paused };
+
   if (action === 'pause') {
     if (!playing) return { status: 'already-paused' };
-    // Our video is already paused and only a silent clip (ad, preview) still runs: leave it.
-    if (paused?.last === 3 && !playing.audible) return { status: 'already-paused' };
+    if (onlyClip) return { status: 'already-paused' };
     return { video: playing };
   }
 
@@ -140,7 +156,7 @@ export function choose(action, videos) {
   return { video: paused };
 }
 
-async function execute(action) {
+async function execute(action, value) {
   const [tabs, [focused], { last }] = await Promise.all([
     chrome.tabs.query({}),
     chrome.tabs.query({ active: true, lastFocusedWindow: true }),
@@ -148,29 +164,36 @@ async function execute(action) {
   ]);
   const scans = tabs.filter(isCandidate).map((tab) => scanTab(tab, focused?.id, last));
   const { status, video } = choose(action, (await Promise.all(scans)).flat());
-  if (status) return status;
+  if (status) return { status };
 
   const { tabId, frameId, documentId, index } = video;
   const target = { tabId, documentIds: [documentId] };
-  const args = [index, action, Date.now() + ACT_MS];
+  const args = [index, action, value ?? null, Date.now() + ACT_MS]; // Chrome refuses undefined
   await chrome.storage.session.set({ last: { tabId, frameId } });
   // No answer in time can just mean that play() is still buffering; the check below decides.
   const acted = await withTimeout(inject(target, actInFrame, args), ACT_MS);
   const outcome = acted?.[0]?.result;
-  if (outcome === 'blocked' || outcome === 'error') return outcome;
+  if (outcome === 'blocked' || outcome === 'error') return { status: outcome };
 
   // Timers inside background tabs are throttled, so the wait happens here.
   await sleep(150);
-  const checked = await withTimeout(inject(target, isPausedInFrame, [index]), CHECK_MS);
-  if (checked?.[0]?.result !== (action === 'pause')) return 'error';
-  return action === 'pause' ? 'paused' : 'playing';
+  const checked = await withTimeout(inject(target, stateInFrame, [index]), CHECK_MS);
+  const state = checked?.[0]?.result;
+  if (!state) return { status: 'error' };
+  // The level the video really has now: a site may have its own idea about it.
+  if (action === 'volume') return { status: 'volume', value: state.level };
+  if (state.paused !== (action === 'pause')) return { status: 'error' };
+  return { status: action === 'pause' ? 'paused' : 'playing' };
 }
 
 // Commands run one at a time, whether they come from the bot or from the popup.
 let queue = Promise.resolve();
-export function runCommand(action) {
-  if (action !== 'pause' && action !== 'play') return Promise.resolve('error');
-  const result = queue.then(() => execute(action)).catch(() => 'error');
+// Resolves with { status }, plus { value } for a volume.
+export function runCommand({ action, value }) {
+  const known = action === 'pause' || action === 'play'
+    || (action === 'volume' && Number.isInteger(value) && value >= 0 && value <= 100);
+  if (!known) return Promise.resolve({ status: 'error' });
+  const result = queue.then(() => execute(action, value)).catch(() => ({ status: 'error' }));
   queue = result;
   return result;
 }

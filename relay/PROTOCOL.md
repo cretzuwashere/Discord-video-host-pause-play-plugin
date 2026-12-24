@@ -43,7 +43,7 @@ Valorile pentru `status` sunt cele din README. Înainte de `accept`, extensia nu
 ### Volum (de la versiunea 0.3.0 a extensiei)
 
 - Comanda are în plus un nivel: `{"t":"command", ..., "action":"volume","value":30}`. `value` este un număr întreg de la 0 la 100 și apare numai la `volume`, unde e obligatoriu.
-- Rezultatul are `"status":"volume"` și același câmp `value`, cu nivelul de după schimbare. `no-video` și `error` rămân valabile, fără `value`.
+- Rezultatul are `"status":"volume"` și același câmp `value`, cu nivelul de după schimbare. `no-video`, `blocked` și `error` rămân valabile, fără `value`.
 - Releul le acceptă de la prima lui versiune.
 
 ## Coduri de închidere

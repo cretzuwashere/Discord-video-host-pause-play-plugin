@@ -2,6 +2,14 @@
 
 Numerele sunt `MAJOR.MINOR.PATCH`: PATCH pentru reparații, MINOR pentru funcții noi, MAJOR pentru schimbări care cer și o versiune nouă de bot. Până la `1.0.0`, extensia nu e încă probată pe site-uri reale. Fiecare versiune are un tag cu același număr.
 
+## 0.3.0 (2026-12-24)
+
+Volum din Discord.
+
+- `/video volume` pune volumul videoului la un nivel de la 0 la 100. Cere și un bot actualizat.
+- Extensia are un control de volum, bun și de probă fără bot.
+- Neprobat încă: Netflix și YouTube.
+
 ## 0.2.0 (2026-12-24)
 
 Merge și de pe PC-ul unui prieten.

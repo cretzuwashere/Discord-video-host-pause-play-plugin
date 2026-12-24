@@ -17,7 +17,7 @@ const RESULT = {
   'already-paused': 'Era deja pe pauză.',
   'already-playing': 'Rulează deja.',
   'no-video': 'Nu am găsit niciun video.',
-  blocked: 'Browserul a blocat play. Pornește videoul o dată cu mouse-ul.',
+  blocked: 'Browserul a refuzat. Dă întâi un click pe pagina cu videoul.',
   error: 'Nu a mers. Reîncarcă pagina cu videoul.',
 };
 
@@ -66,16 +66,18 @@ $('form').addEventListener('submit', async (event) => {
   $('saved').textContent = 'Salvat.';
 });
 
-const buttons = document.querySelectorAll('[data-action]');
-for (const button of buttons) {
-  button.addEventListener('click', async () => {
-    buttons.forEach((b) => { b.disabled = true; });
-    $('result').textContent = '';
-    const status = await send({ type: 'command', action: button.dataset.action }).catch(() => 'error');
-    $('result').textContent = RESULT[status] ?? RESULT.error;
-    buttons.forEach((b) => { b.disabled = false; });
-  });
+const controls = document.querySelectorAll('[data-action], #volume');
+async function tryOut(command) {
+  controls.forEach((control) => { control.disabled = true; });
+  $('result').textContent = '';
+  const { status, value } = await send({ type: 'command', ...command }).catch(() => ({}));
+  $('result').textContent = status === 'volume' ? `Volumul e la ${value}%.` : RESULT[status] ?? RESULT.error;
+  controls.forEach((control) => { control.disabled = false; });
 }
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.addEventListener('click', () => tryOut({ action: button.dataset.action }));
+}
+$('volume').addEventListener('change', () => tryOut({ action: 'volume', value: $('volume').valueAsNumber }));
 
 const settings = await loadSettings();
 $('code').value = settings.code;

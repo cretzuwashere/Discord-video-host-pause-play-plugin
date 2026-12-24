@@ -79,8 +79,9 @@ class Bot {
       req.on('data', (chunk) => { text += chunk; }).on('end', () => {
         const body = JSON.parse(text);
         // Privacy: nothing but the id and the status may ever leave the browser.
-        if (Object.keys(body).sort().join() !== 'id,status') this.problems.push(text);
-        this.waiting.get(body.id)?.(body.status);
+        const { id, status, value, ...rest } = body;
+        if (Object.keys(rest).length || (status === 'volume') !== ('value' in body)) this.problems.push(text);
+        this.waiting.get(id)?.(status === 'volume' ? `volume ${value}` : status);
         res.writeHead(204).end();
       });
       return;
@@ -157,10 +158,12 @@ class Relay {
         if (!this.mute) ws.send('pong');
         return;
       }
-      const { t, id, status, ...rest } = JSON.parse(text);
+      const { t, id, status, value, ...rest } = JSON.parse(text);
       // Privacy: nothing but the id and the status may ever leave the browser.
-      if (t !== 'result' || Object.keys(rest).length) this.problems.push(text);
-      this.results.push({ ws, id, status });
+      if (t !== 'result' || Object.keys(rest).length || (status === 'volume') !== (value !== undefined)) {
+        this.problems.push(text);
+      }
+      this.results.push({ ws, id, status: status === 'volume' ? `volume ${value}` : status });
     });
     if (this.refuse.length) ws.close(this.refuse.shift());
     else if (code !== RELAY_CODE) ws.close(4401);
@@ -346,17 +349,58 @@ const test = async (name, body) => {
   console.log(`ok   ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
 };
 
-// `volume` is in the contract, but only from 0.3.0 on.
 async function ignoresUnknown(peer, page, start) {
   const video = page.locator('video');
   const state = () => video.evaluate((el) => [el.paused, el.volume, el.muted]);
   await start(page);
   await video.evaluate((el) => { el.volume = 0.8; });
-  assert.equal(await peer.command('volume', { value: 30 }), 'error');
+  assert.equal(await peer.command('seek', { value: 30 }), 'error');
+  for (const value of [undefined, null, '30', 30.5, -1, 101]) {
+    assert.equal(await peer.command('volume', { value }), 'error');
+  }
   assert.deepEqual(await state(), [false, 0.8, false]);
   await video.evaluate((el) => el.pause());
-  assert.equal(await peer.command('volume', { value: 30 }), 'error');
+  assert.equal(await peer.command('seek', { value: 30 }), 'error');
   assert.deepEqual(await state(), [true, 0.8, false]);
+}
+
+async function setsVolume(peer, open, start) {
+  const state = (page, selector = 'video') =>
+    page.locator(selector).evaluate((el) => [el.paused, el.volume, el.muted]);
+  const page = await open('/plain');
+  await start(page);
+  assert.equal(await peer.command('volume', { value: 30 }), 'volume 30');
+  assert.deepEqual(await state(page), [false, 0.3, false]);
+  assert.equal(await peer.command('volume', { value: 0 }), 'volume 0');
+  assert.deepEqual(await state(page), [false, 0, false]);
+  await page.locator('video').evaluate((el) => { el.muted = true; });
+  assert.equal(await peer.command('volume', { value: 0 }), 'volume 0');
+  assert.deepEqual(await state(page), [false, 0, true]);
+  assert.equal(await peer.command('volume', { value: 100 }), 'volume 100'); // also unmutes
+  assert.deepEqual(await state(page), [false, 1, false]);
+  assert.equal(await peer.command('pause'), 'paused');
+  assert.equal(await peer.command('volume', { value: 55 }), 'volume 55'); // does not start it
+  assert.deepEqual(await state(page), [true, 0.55, false]);
+  await page.close();
+
+  const two = await open('/two');
+  await start(two, '#small');
+  await start(two, '#big', true); // a silent preview
+  assert.equal(await peer.command('volume', { value: 20 }), 'volume 20');
+  assert.deepEqual([await state(two, '#small'), await state(two, '#big')], [[false, 0.2, false], [false, 1, true]]);
+  assert.equal(await peer.command('pause'), 'paused');
+  assert.equal(await peer.command('volume', { value: 40 }), 'volume 40'); // still ours, not the preview
+  assert.deepEqual([await state(two, '#small'), await state(two, '#big')], [[true, 0.4, false], [false, 1, true]]);
+  await two.close();
+}
+
+// Playwright's evaluate counts as a click, so nothing here may touch the page before the command.
+async function keepsPlayingWhenSoundIsRefused(peer, open, name) {
+  const page = await open(`/idle?${name}`);
+  await until(() => events.includes(`${name}-playing`), 5000, 'autoplay');
+  assert.equal(await peer.command('volume', { value: 60 }), 'blocked');
+  assert.deepEqual(await page.locator('video').evaluate((el) => [el.paused, el.volume, el.muted]), [false, 1, true]);
+  await page.close();
 }
 
 // ---- Direct link ----
@@ -402,6 +446,10 @@ async function directTests() {
       await page.close();
     });
 
+    await test('volume: level, mute, paused video, right video', () => setsVolume(bot, open, start));
+    await test('volume: a muted video keeps playing when Chrome refuses the sound', () =>
+      keepsPlayingWhenSoundIsRefused(bot, open, 'muted-direct'));
+
     await test('popup buttons use the same path', async () => {
       const page = await open('/plain');
       await start(page);
@@ -409,6 +457,10 @@ async function directTests() {
       await pop.click('[data-action=pause]');
       await pop.locator('#result').filter({ hasText: 'Am pus pauză.' }).waitFor({ timeout: 4000 });
       assert.equal(await paused(page), true);
+      await pop.locator('#volume').fill('35');
+      await pop.locator('#result').filter({ hasText: 'Volumul e la 35%.' }).waitFor({ timeout: 4000 });
+      assert.equal(await page.locator('video').evaluate((el) => el.volume), 0.35);
+      await shot(pop, 'volume');
       await pop.close();
       await page.close();
     });
@@ -646,6 +698,8 @@ async function relayTests() {
       await ignoresUnknown(relay, page, start);
       await page.close();
     });
+
+    await test('relay: volume', () => setsVolume(relay, open, start));
 
     await test('relay 4503: waits longer each time, then recovers', async () => {
       relay.refuse = [4503];

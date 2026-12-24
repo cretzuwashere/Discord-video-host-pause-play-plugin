@@ -43,7 +43,7 @@ export function directLink({ server, code }) {
 
       await onConnected();
       if (command) {
-        const result = { id: command.id, status: await runCommand(command.action) };
+        const result = { id: command.id, ...(await runCommand(command)) };
         await request('/video-remote/result', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -29,26 +29,29 @@ Ca să treci la o versiune nouă, înlocuiește fișierele din folder și apasă
 | --- | --- |
 | `/video pause` | pune pauză |
 | `/video play` | dă play |
+| `/video volume` | pune volumul la nivelul cerut, de la 0 la 100. De la 1 în sus pornește și sunetul oprit. Cere versiunea 0.3.0. |
 | `/video disconnect` | îți anulează codul. Pentru altul, scrie iar `/video connect`. |
 
 Comenzile merg numai cât timp dai share la ecran pe Discord și doar pentru cei din același canal de voce. Fără share, nimeni nu îți poate opri videoul. Botul vede că dai share, dar nu și ce anume arăți.
 
-Butoanele **Pauză** și **Play** din extensie fac același lucru, chiar și fără bot. Sunt bune de probă.
+Butoanele **Pauză** și **Play** și controlul **Volum** din extensie fac același lucru, chiar și fără bot. Sunt bune de probă.
 
 Dacă sunt mai multe videouri deschise, se schimbă unul singur:
 
 - la pauză, cel care rulează, întâi cel controlat ultima dată, apoi cel cu sunet;
-- la play, cel oprit ultima dată, apoi cel din tabul activ.
+- la play, cel oprit ultima dată, apoi cel din tabul activ;
+- la volum, cel care rulează, ales ca la pauză. Dacă nu rulează niciunul, cel pe care l-ar porni play.
 
 ## Limite
 
-- Face doar pauză și play. Nu derulează și nu schimbă episodul.
-- Chrome poate refuza play pe o pagină în care nu ai dat încă niciun click. Pornește videoul o dată cu mouse-ul.
+- Face doar pauză, play și volum. Nu derulează și nu schimbă episodul.
+- Chrome poate refuza play pe o pagină în care nu ai dat încă niciun click. Pornește videoul o dată cu mouse-ul. La fel, poate refuza să pornească sunetul unui video fără sonor.
+- Volumul se schimbă direct pe video, așa că bara de volum a site-ului poate arăta alt nivel. Site-ul îl poate schimba la loc, de exemplu la episodul următor.
 - Folosește codul într-un singur browser. Două browsere cu același cod își iau conexiunea unul altuia.
 - Codul e ca o parolă: nu îl da altcuiva. Dacă a ajuns la altcineva, anulează-l cu `/video disconnect`.
 - Netflix și YouTube nu sunt acoperite de testele automate.
 
-Extensia cere acces la toate site-urile fiindcă playerul poate fi oriunde. Botul primește doar rezultatul comenzii, niciodată titluri sau adrese de pagini. Releul vede numai codul, comanda (pauză sau play) și rezultatul ei.
+Extensia cere acces la toate site-urile fiindcă playerul poate fi oriunde. Botul primește doar rezultatul comenzii, niciodată titluri sau adrese de pagini. Releul vede numai codul, comanda (pauză, play sau volum) și rezultatul ei.
 
 ## Protocol
 
@@ -58,7 +61,7 @@ Fiecare cerere are headerul `Authorization: Bearer <cod>`. Adresa implicită est
 
 | Cerere | Răspuns |
 | --- | --- |
-| `GET /video-remote/poll` | Ține conexiunea cel mult 20 s. `200` cu `{"command":null}` sau `{"command":{"id":"...","action":"pause"}}` (ori `"play"`). `401`: cod greșit. `409`: alt browser a preluat codul. |
+| `GET /video-remote/poll` | Ține conexiunea cel mult 20 s. `200` cu `{"command":null}` sau `{"command":{"id":"...","action":"pause"}}` (ori `"play"`; `"volume"` are și `"value"`, de la 0 la 100). `401`: cod greșit. `409`: alt browser a preluat codul. |
 | `POST /video-remote/result` cu `{"id":"...","status":"..."}` | `204`. Botul așteaptă rezultatul cel mult 5 s. |
 
 | `status` | Înseamnă |
@@ -66,7 +69,8 @@ Fiecare cerere are headerul `Authorization: Bearer <cod>`. Adresa implicită est
 | `paused`, `playing` | comanda a mers |
 | `already-paused`, `already-playing` | era deja așa |
 | `no-video` | nu există niciun video deschis |
-| `blocked` | browserul a refuzat play |
+| `volume` | volumul s-a schimbat; `value` e nivelul de acum, 0 dacă sunetul e oprit |
+| `blocked` | browserul a refuzat play sau sunetul |
 | `error` | altă problemă |
 
 ## Teste

@@ -53,12 +53,12 @@ export function relayLink({ relay, code }) {
         clearTimeout(readyTimer);
         onConnected();
       } else if (message?.t === 'command' && ready && !handled.has(message.id)) {
-        const { id, action } = message;
+        const { id } = message;
         handled.add(id);
-        const status = await runCommand(action);
+        const result = await runCommand(message);
         // If this socket is gone, so is whoever asked: the result never goes to another one.
         if (socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ t: 'result', id, status }));
+          socket.send(JSON.stringify({ t: 'result', id, ...result }));
         }
       }
     };

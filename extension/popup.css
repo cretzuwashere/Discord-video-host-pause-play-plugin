@@ -33,4 +33,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: .5; cursor: default; }
 section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .row { display: flex; gap: 8px; }
+section label { display: block; margin-top: 10px; color: var(--muted); }
+input[type="range"] { width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
 #saved:not(:empty), #result:not(:empty) { margin-top: 8px; }

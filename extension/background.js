@@ -106,7 +106,7 @@ async function saveSettings(changes) {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'save') saveSettings(message.changes).then(() => sendResponse(true));
-  else if (message.type === 'command') runCommand(message.action).then(sendResponse);
+  else if (message.type === 'command') runCommand(message).then(sendResponse);
   else return false;
   return true;
 });
